@@ -7,7 +7,13 @@ namespace OmenFans
     /// <summary>Fan speeds are expressed in "levels": 1 level = 100 rpm.</summary>
     public sealed class FanLimits
     {
-        public int CpuMin = 20, CpuMax = 55, GpuMin = 27, GpuMax = 55;
+        /// <summary>
+        /// Slowest steady speed, measured on board 88D1: at level 4 both fans stall and restart in a loop.
+        /// Level 0 stops the fan.
+        /// </summary>
+        public const int Slowest = 8;
+
+        public int CpuMax = 55, GpuMax = 55;
     }
 
     public interface IFanBios : IDisposable
@@ -30,6 +36,9 @@ namespace OmenFans
     /// </summary>
     public sealed class HpBios : IFanBios
     {
+        /// <summary>Sent instead of a speed, leaves that fan to the firmware while the other one stays fixed.</summary>
+        public const byte AutoLevel = 0xFF;
+
         const uint Command = 0x20008;
         const uint GetFanLevel = 0x2D, SetFanLevel = 0x2E, GetFanTable = 0x2F;
         const uint SetMaxFan = 0x27, SetThermalMode = 0x1A, GetSystemData = 0x28;
@@ -52,16 +61,17 @@ namespace OmenFans
             defaultMode = Call(GetSystemData, new byte[4], 128)[3] == 0 ? (byte)0x00 : (byte)0x30;
         }
 
-        /// <summary>Reads the usable speed range from the BIOS's own fan curve.</summary>
+        /// <summary>Reads the top speeds from the BIOS's own fan curve.</summary>
         public FanLimits GetLimits()
         {
             var table = Call(GetFanTable, new byte[4], 128);
             var limits = new FanLimits();
             int count = Math.Min((int)table[1], (table.Length - 2) / 3);
-            var cpu = Enumerable.Range(0, count).Select(i => (int)table[2 + i * 3]).Where(v => v > 0).ToArray();
-            var gpu = Enumerable.Range(0, count).Select(i => (int)table[3 + i * 3]).Where(v => v > 0).ToArray();
-            if (cpu.Length > 1 && cpu.Max() <= 80) { limits.CpuMin = cpu.Min(); limits.CpuMax = cpu.Max(); }
-            if (gpu.Length > 1 && gpu.Max() <= 80) { limits.GpuMin = gpu.Min(); limits.GpuMax = gpu.Max(); }
+            if (count == 0) return limits;
+            int cpu = Enumerable.Range(0, count).Max(i => (int)table[2 + i * 3]);
+            int gpu = Enumerable.Range(0, count).Max(i => (int)table[3 + i * 3]);
+            if (cpu >= 30 && cpu <= 80) limits.CpuMax = cpu;
+            if (gpu >= 30 && gpu <= 80) limits.GpuMax = gpu;
             return limits;
         }
 
@@ -81,10 +91,10 @@ namespace OmenFans
             Call(SetMaxFan, new byte[] { on ? (byte)1 : (byte)0, 0, 0, 0 }, 0);
         }
 
-        /// <summary>Hands fan control back to the firmware.</summary>
+        /// <summary>Hands both fans back to the firmware.</summary>
         public void SetAuto()
         {
-            SetLevels(0xFF, 0xFF);
+            SetLevels(AutoLevel, AutoLevel);
             Call(SetThermalMode, new byte[] { 0xFF, defaultMode, 0, 0 }, 0);
         }
 

@@ -4,8 +4,6 @@ using System.Threading;
 
 namespace OmenFans
 {
-    public enum FanMode { Auto, Manual, Max }
-
     /// <summary>What the window displays. Null means "not available".</summary>
     public sealed class Snapshot
     {
@@ -16,7 +14,7 @@ namespace OmenFans
     }
 
     /// <summary>
-    /// Overheating guard for manual mode. A temperature that cannot be read counts as too hot:
+    /// Overheating guard, used as soon as one fan is set by hand. A temperature that cannot be read counts as too hot:
     /// a fixed fan speed must never be kept blindly.
     /// </summary>
     public sealed class HeatGuard
@@ -26,15 +24,16 @@ namespace OmenFans
 
         public bool Active { get; private set; }
 
-        public bool Update(int? cpu, int? gpu)
+        public bool Update(int? cpu, int? gpu, bool gpuAsleep)
         {
             if (Active)
             {
-                if (cpu < CpuCool && (gpu == null || gpu < GpuCool)) Reset();
+                if (cpu < CpuCool && (gpuAsleep || gpu < GpuCool)) Reset();
             }
             else
             {
-                hotReadings = cpu == null || cpu >= CpuHot || gpu >= GpuHot ? hotReadings + 1 : 0;
+                bool unreadable = cpu == null || (gpu == null && !gpuAsleep);
+                hotReadings = unreadable || cpu >= CpuHot || gpu >= GpuHot ? hotReadings + 1 : 0;
                 if (hotReadings >= Confirmations) Active = true;
             }
             return Active;
@@ -60,14 +59,15 @@ namespace OmenFans
         readonly Stopwatch sinceApply = new Stopwatch(), sinceConnect = new Stopwatch();
 
         volatile bool stopping;
-        FanMode wantedMode = FanMode.Auto;
-        int wantedCpu, wantedGpu;
+        int? wantedCpu, wantedGpu;   // null = automatic
 
         IFanBios bios;
         FanLimits limits;
         string error;
-        FanMode? appliedMode;
-        int appliedCpu, appliedGpu;
+        // What the BIOS was last told; Unknown forces the next cycle to send the setting again.
+        enum State { Unknown, Auto, Manual, Max }
+        State applied = State.Unknown;
+        int? appliedCpu, appliedGpu;
 
         /// <summary>Raised on the background thread after every cycle.</summary>
         public event Action<Snapshot> Updated;
@@ -83,9 +83,10 @@ namespace OmenFans
 
         public void Start() { worker.Start(); }
 
-        public void Request(FanMode mode, int cpuLevel, int gpuLevel)
+        /// <summary>Sets each fan independently: a level, 0 to stop it, or null to leave it to the firmware.</summary>
+        public void Request(int? cpuLevel, int? gpuLevel)
         {
-            lock (gate) { wantedMode = mode; wantedCpu = cpuLevel; wantedGpu = gpuLevel; }
+            lock (gate) { wantedCpu = cpuLevel; wantedGpu = gpuLevel; }
             wake.Set();
         }
 
@@ -136,7 +137,7 @@ namespace OmenFans
             catch (Exception e)
             {
                 error = e.Message;
-                appliedMode = null;   // state unknown: send the setting again on the next cycle
+                applied = State.Unknown;
             }
             s.Overheating = guard.Active;
             s.Limits = limits;
@@ -164,43 +165,48 @@ namespace OmenFans
 
         void Apply(Snapshot s)
         {
-            FanMode mode;
-            int cpu, gpu;
-            lock (gate) { mode = wantedMode; cpu = wantedCpu; gpu = wantedGpu; }
+            int? cpu, gpu;
+            lock (gate) { cpu = wantedCpu; gpu = wantedGpu; }
+            cpu = Clamp(cpu, limits.CpuMax);
+            gpu = Clamp(gpu, limits.GpuMax);
 
-            if (mode != FanMode.Manual) guard.Reset();
-            else if (guard.Update(s.CpuTemp, s.GpuTemp)) mode = FanMode.Max;
+            State state = cpu == null && gpu == null ? State.Auto : State.Manual;
+            if (state == State.Auto) guard.Reset();
+            else if (guard.Update(s.CpuTemp, s.GpuTemp, s.GpuAsleep)) state = State.Max;
 
-            cpu = Math.Max(limits.CpuMin, Math.Min(limits.CpuMax, cpu));
-            gpu = Math.Max(limits.GpuMin, Math.Min(limits.GpuMax, gpu));
-
-            bool changed = mode != appliedMode || (mode == FanMode.Manual && (cpu != appliedCpu || gpu != appliedGpu));
-            bool expired = mode != FanMode.Auto && sinceApply.ElapsedMilliseconds >= refreshMs;
+            bool changed = state != applied || (state == State.Manual && (cpu != appliedCpu || gpu != appliedGpu));
+            bool expired = state != State.Auto && sinceApply.ElapsedMilliseconds >= refreshMs;
             if (!changed && !expired) return;
 
-            if (mode == FanMode.Max) bios.SetMax(true);
+            if (state == State.Max) bios.SetMax(true);
             else
             {
-                if (appliedMode != mode) bios.SetMax(false);
-                if (mode == FanMode.Auto) bios.SetAuto();
-                else bios.SetLevels((byte)cpu, (byte)gpu);
+                if (applied == State.Max || applied == State.Unknown) bios.SetMax(false);
+                if (state == State.Auto) bios.SetAuto();
+                else bios.SetLevels((byte)(cpu ?? HpBios.AutoLevel), (byte)(gpu ?? HpBios.AutoLevel));
             }
-            appliedMode = mode;
+            applied = state;
             appliedCpu = cpu;
             appliedGpu = gpu;
             sinceApply.Restart();
         }
 
+        static int? Clamp(int? level, int max)
+        {
+            if (level == null || level <= 0) return level == null ? level : 0;
+            return Math.Max(FanLimits.Slowest, Math.Min(max, level.Value));
+        }
+
         void RestoreAuto()
         {
-            if (bios == null || appliedMode == FanMode.Auto) return;
+            if (bios == null || applied == State.Auto) return;
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 try
                 {
                     bios.SetMax(false);
                     bios.SetAuto();
-                    appliedMode = FanMode.Auto;
+                    applied = State.Auto;
                     return;
                 }
                 catch (Exception) { Thread.Sleep(200); }

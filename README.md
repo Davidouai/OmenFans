@@ -2,21 +2,22 @@
 
 A small Windows tool for HP OMEN laptops: it shows the processor and graphics card temperatures, and controls their fans. Nothing else.
 
-<img src="docs/screenshot.png" width="474" alt="OmenFans window in manual mode">
+<img src="docs/screenshot.png" width="474" alt="OmenFans window: processor fan in Auto, graphics card fan set by hand">
 
 ## Usage
 
 Download `OmenFans.exe` from the [Releases](../../releases/latest) page and run it. There is nothing to install. Windows asks for administrator rights because the HP BIOS requires them. The exe is not signed, so SmartScreen may show a warning.
 
-- **Auto**: the laptop manages the fans by itself.
-- **Manual**: one slider per fan.
-- **Max**: fans at full speed.
+Each fan has its own slider and its own **Auto** switch, so one can stay automatic while you set the other.
 
-Closing the window switches back to Auto. Keep it open or minimized to hold a setting.
+- Move a slider to set that fan yourself, from 800 rpm up to full speed. All the way to the left stops the fan.
+- Turn **Auto** back on to hand that fan back to the laptop.
+
+Closing the window puts both fans back in Auto. Keep it open or minimized to hold a setting.
 
 ## Safety
 
-- In manual mode, the fans go to full speed if the processor reaches 95 °C or the graphics card 87 °C, or if the processor temperature can no longer be read. Your setting comes back once the laptop has cooled down.
+- As soon as one fan is set by hand, both go to full speed if the processor reaches 95 °C or the graphics card 87 °C, or if a temperature can no longer be read. Your setting comes back once the laptop has cooled down.
 - If the tool crashes, the BIOS takes over again by itself (after 2 minutes on the tested model).
 
 ## Compatibility

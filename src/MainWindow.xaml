@@ -21,24 +21,28 @@
       <Setter Property="Margin" Value="0,0,0,2"/>
     </Style>
 
-    <Style TargetType="RadioButton">
+    <Style TargetType="ToggleButton">
       <Setter Property="Foreground" Value="#C3C8D2"/>
+      <Setter Property="FontSize" Value="13"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Back" CornerRadius="7" Padding="0,9" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+          <ControlTemplate TargetType="ToggleButton">
+            <StackPanel Orientation="Horizontal" Background="Transparent">
+              <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <Border x:Name="Rail" Width="40" Height="22" CornerRadius="11" Background="#3A3F4A" BorderThickness="1" BorderBrush="Transparent">
+                <Ellipse x:Name="Dot" Width="14" Height="14" Margin="3,0" HorizontalAlignment="Left" Fill="#C3C8D2"/>
+              </Border>
+            </StackPanel>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#2A2E36"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="#7C8494"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Back" Property="Background" Value="#ECEEF2"/>
-                <Setter Property="Foreground" Value="#15171B"/>
-                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter TargetName="Rail" Property="Background" Value="#2FA866"/>
+                <Setter TargetName="Dot" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Dot" Property="Fill" Value="#FFFFFF"/>
               </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="#6FB7FF"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="#6FB7FF"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -72,16 +76,16 @@
           <ControlTemplate TargetType="Slider">
             <Track x:Name="PART_Track" Height="24">
               <Track.DecreaseRepeatButton>
-                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource Track}" Background="#6FB7FF"/>
+                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource Track}" Background="{TemplateBinding Foreground}"/>
               </Track.DecreaseRepeatButton>
               <Track.IncreaseRepeatButton>
                 <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource Track}" Background="#3A3F4A"/>
               </Track.IncreaseRepeatButton>
               <Track.Thumb>
-                <Thumb x:Name="Knob" Width="18" Height="18">
+                <Thumb x:Name="Knob" Width="18" Height="18" Background="{TemplateBinding Background}">
                   <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
-                      <Ellipse Fill="#ECEEF2" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="3"/>
+                      <Ellipse Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="3"/>
                     </ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
@@ -104,32 +108,27 @@
       </Grid.ColumnDefinitions>
       <Border Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Text="Processor" Style="{StaticResource Muted}"/>
+          <DockPanel>
+            <ToggleButton x:Name="CpuAuto" DockPanel.Dock="Right" Content="Auto" IsChecked="True" IsEnabled="False" AutomationProperties.Name="Automatic processor fan"/>
+            <TextBlock Text="Processor" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+          </DockPanel>
           <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="CpuFan" Text="Fan: –" Style="{StaticResource Muted}"/>
-          <Slider x:Name="CpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
-          <TextBlock x:Name="CpuTarget" Text=" " Style="{StaticResource Muted}"/>
+          <TextBlock x:Name="CpuFan" Text="–" Style="{StaticResource Muted}"/>
+          <Slider x:Name="CpuSlider" Margin="0,8,0,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
         </StackPanel>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Text="Graphics card" Style="{StaticResource Muted}"/>
+          <DockPanel>
+            <ToggleButton x:Name="GpuAuto" DockPanel.Dock="Right" Content="Auto" IsChecked="True" IsEnabled="False" AutomationProperties.Name="Automatic graphics card fan"/>
+            <TextBlock Text="Graphics card" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+          </DockPanel>
           <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="GpuFan" Text="Fan: –" Style="{StaticResource Muted}"/>
-          <Slider x:Name="GpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
-          <TextBlock x:Name="GpuTarget" Text=" " Style="{StaticResource Muted}"/>
+          <TextBlock x:Name="GpuFan" Text="–" Style="{StaticResource Muted}"/>
+          <Slider x:Name="GpuSlider" Margin="0,8,0,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
         </StackPanel>
       </Border>
     </Grid>
-
-    <Border Background="#1E2127" CornerRadius="10" Padding="4" Margin="0,12,0,0">
-      <UniformGrid Rows="1" x:Name="Modes" IsEnabled="False">
-        <RadioButton x:Name="Auto" Content="Auto" IsChecked="True"/>
-        <RadioButton x:Name="Manual" Content="Manual"/>
-        <RadioButton x:Name="Max" Content="Max"/>
-      </UniformGrid>
-    </Border>
-
-    <TextBlock x:Name="Status" Text="Connecting to the BIOS…" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0" MinHeight="36"/>
+    <TextBlock x:Name="Status" Text="Connecting to the BIOS…" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0"/>
   </StackPanel>
 </Window>

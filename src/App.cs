@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -12,7 +13,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("OmenFans")]
 [assembly: AssemblyProduct("OmenFans")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace OmenFans
 {
@@ -37,19 +38,123 @@ namespace OmenFans
         }
     }
 
+    /// <summary>One card: temperature, fan speed, slider and Auto switch for a single fan.</summary>
+    sealed class FanCard
+    {
+        // Whatever is in control is in colour: the switch in Auto, the slider otherwise.
+        static readonly Brush Idle = Theme.Brush("#6B7280"), Active = Theme.Brush("#6FB7FF");
+
+        readonly TextBlock temp, fan;
+        readonly Slider slider;
+        readonly ToggleButton auto;
+        readonly int warm, hot;
+        int? level;
+        bool syncing, overridden;
+
+        /// <summary>Raised when the user moves the slider or flips the Auto switch.</summary>
+        public event Action Changed;
+
+        public FanCard(Window window, string name, int warm, int hot)
+        {
+            this.warm = warm;
+            this.hot = hot;
+            temp = (TextBlock)window.FindName(name + "Temp");
+            fan = (TextBlock)window.FindName(name + "Fan");
+            slider = (Slider)window.FindName(name + "Slider");
+            auto = (ToggleButton)window.FindName(name + "Auto");
+            ShowOwner();
+            slider.ValueChanged += (s, e) =>
+            {
+                if (syncing) return;
+                if (IsAuto) auto.IsChecked = false;   // moving the slider takes over from Auto
+                else Notify();
+            };
+            auto.Checked += (s, e) => Notify();
+            auto.Unchecked += (s, e) => Notify();
+        }
+
+        public bool IsAuto { get { return auto.IsChecked == true; } }
+
+        /// <summary>Speed chosen by the user (0 = stopped), or null when the fan is automatic.</summary>
+        public int? Target
+        {
+            get { return IsAuto ? (int?)null : slider.Value < FanLimits.Slowest ? 0 : (int)slider.Value; }
+        }
+
+        public string TempText { get { return temp.Text; } }
+
+        public void SetRange(int max)
+        {
+            syncing = true;
+            slider.Maximum = max;
+            slider.Minimum = FanLimits.Slowest - 1;   // the leftmost notch stops the fan
+            syncing = false;
+            slider.IsEnabled = auto.IsEnabled = true;
+        }
+
+        /// <param name="overheating">The heat guard is running the fans at full speed, whatever the slider says.</param>
+        public void Show(int? temperature, bool asleep, int? currentLevel, bool overheating)
+        {
+            overridden = overheating;
+            level = currentLevel;
+            temp.Text = asleep ? "Asleep" : temperature == null ? "–" : temperature + "°";
+            temp.Foreground = temperature >= hot ? Theme.Hot : temperature >= warm ? Theme.Warm : Theme.Normal;
+            if (IsAuto && level != null)
+            {
+                // In Auto the slider follows the real speed, so taking over starts from there.
+                syncing = true;
+                slider.Value = level.Value;
+                syncing = false;
+            }
+            ShowFan();
+        }
+
+        void Notify()
+        {
+            ShowOwner();
+            ShowFan();
+            if (Changed != null) Changed();
+        }
+
+        void ShowOwner()
+        {
+            slider.Foreground = IsAuto ? Idle : Active;        // filled part
+            slider.Background = IsAuto ? Idle : Theme.Normal;  // knob
+        }
+
+        void ShowFan()
+        {
+            if (level == null) { fan.Text = "–"; return; }
+            bool moving = !overridden && Target != null && Math.Abs(Target.Value - level.Value) > 1;
+            string speed = moving ? level * 100 + " → " + (Target == 0 ? "stopped" : Target * 100 + " rpm")
+                : level == 0 ? "fan stopped"
+                : level * 100 + " rpm";
+            fan.Text = (IsAuto ? "Auto · " : "Manual · ") + speed;
+        }
+    }
+
+    static class Theme
+    {
+        public static readonly Brush Normal = Brush("#ECEEF2"), Muted = Brush("#A3A9B5"), Warm = Brush("#F2B34C"), Hot = Brush("#FF7A70");
+
+        public static Brush Brush(string color)
+        {
+            var brush = (Brush)new BrushConverter().ConvertFromString(color);
+            brush.Freeze();
+            return brush;
+        }
+    }
+
     public sealed class MainView
     {
-        static readonly Brush Normal = Frozen("#ECEEF2"), Warm = Frozen("#F2B34C"), Hot = Frozen("#FF7A70"), Muted = Frozen("#A3A9B5");
-
         public readonly Window Window;
         readonly FanController controller;
-        readonly TextBlock cpuTemp, gpuTemp, cpuFan, gpuFan, cpuTarget, gpuTarget, status;
-        readonly Slider cpuSlider, gpuSlider;
-        readonly RadioButton auto, manual, max;
-        readonly UIElement modes;
-        readonly DispatcherTimer sliderDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        readonly FanCard cpu, gpu;
+        readonly TextBlock status;
+        // Groups the many events of a slider drag into one request.
+        readonly DispatcherTimer sendDelay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         Snapshot last;
-        bool limitsSet;
+        bool ready;
 
         public MainView(FanController controller)
         {
@@ -59,26 +164,12 @@ namespace OmenFans
             using (var icon = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"))
                 Window.Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
-            cpuTemp = Find<TextBlock>("CpuTemp"); gpuTemp = Find<TextBlock>("GpuTemp");
-            cpuFan = Find<TextBlock>("CpuFan"); gpuFan = Find<TextBlock>("GpuFan");
-            cpuTarget = Find<TextBlock>("CpuTarget"); gpuTarget = Find<TextBlock>("GpuTarget");
-            cpuSlider = Find<Slider>("CpuSlider"); gpuSlider = Find<Slider>("GpuSlider");
-            auto = Find<RadioButton>("Auto"); manual = Find<RadioButton>("Manual"); max = Find<RadioButton>("Max");
-            modes = Find<UIElement>("Modes");
-            status = Find<TextBlock>("Status");
-
-            auto.Checked += (s, e) => ModeChanged();
-            max.Checked += (s, e) => ModeChanged();
-            manual.Checked += (s, e) =>
-            {
-                // Start from the current speeds, so switching to manual changes nothing by itself.
-                if (last != null && last.CpuLevel != null) cpuSlider.Value = last.CpuLevel.Value;
-                if (last != null && last.GpuLevel != null) gpuSlider.Value = last.GpuLevel.Value;
-                ModeChanged();
-            };
-            cpuSlider.ValueChanged += (s, e) => SliderMoved();
-            gpuSlider.ValueChanged += (s, e) => SliderMoved();
-            sliderDelay.Tick += (s, e) => { sliderDelay.Stop(); Send(); };
+            status = (TextBlock)Window.FindName("Status");
+            cpu = new FanCard(Window, "Cpu", 85, 95);
+            gpu = new FanCard(Window, "Gpu", 78, 87);
+            cpu.Changed += FanChanged;
+            gpu.Changed += FanChanged;
+            sendDelay.Tick += (s, e) => { sendDelay.Stop(); controller.Request(cpu.Target, gpu.Target); };
 
             Window.SourceInitialized += (s, e) =>
             {
@@ -88,98 +179,49 @@ namespace OmenFans
             controller.Updated += s => Window.Dispatcher.BeginInvoke(new Action(() => Show(s)));
         }
 
-        FanMode Mode
+        void FanChanged()
         {
-            get { return manual.IsChecked == true ? FanMode.Manual : max.IsChecked == true ? FanMode.Max : FanMode.Auto; }
-        }
-
-        void ModeChanged()
-        {
-            cpuSlider.IsEnabled = gpuSlider.IsEnabled = Mode == FanMode.Manual;
-            ShowTargets();
             ShowStatus();
-            sliderDelay.Stop();
-            Send();
+            sendDelay.Stop();
+            sendDelay.Start();
         }
-
-        void SliderMoved()
-        {
-            ShowTargets();
-            if (Mode != FanMode.Manual) return;
-            sliderDelay.Stop();
-            sliderDelay.Start();
-        }
-
-        void Send() { controller.Request(Mode, (int)cpuSlider.Value, (int)gpuSlider.Value); }
 
         void Show(Snapshot s)
         {
             last = s;
-            if (s.Limits != null && !limitsSet)
+            if (s.Limits != null && !ready)
             {
-                limitsSet = true;
-                cpuSlider.Maximum = s.Limits.CpuMax; cpuSlider.Minimum = s.Limits.CpuMin;
-                gpuSlider.Maximum = s.Limits.GpuMax; gpuSlider.Minimum = s.Limits.GpuMin;
-                modes.IsEnabled = true;
+                ready = true;
+                cpu.SetRange(s.Limits.CpuMax);
+                gpu.SetRange(s.Limits.GpuMax);
             }
-            ShowTemp(cpuTemp, s.CpuTemp, 85, 95);
-            ShowTemp(gpuTemp, s.GpuTemp, 78, 87);
-            if (s.GpuAsleep) gpuTemp.Text = "Asleep";
-            cpuFan.Text = FanText(s.CpuLevel);
-            gpuFan.Text = FanText(s.GpuLevel);
+            cpu.Show(s.CpuTemp, false, s.CpuLevel, s.Overheating);
+            gpu.Show(s.GpuTemp, s.GpuAsleep, s.GpuLevel, s.Overheating);
             // Visible in the taskbar when the window is minimized.
-            Window.Title = string.Format("CPU {0}  GPU {1}", cpuTemp.Text, gpuTemp.Text);
+            Window.Title = "CPU " + cpu.TempText + "  GPU " + gpu.TempText;
             ShowStatus();
-        }
-
-        void ShowTargets()
-        {
-            bool on = Mode == FanMode.Manual;
-            cpuTarget.Text = on ? "Set to " + Rpm((int)cpuSlider.Value) : " ";
-            gpuTarget.Text = on ? "Set to " + Rpm((int)gpuSlider.Value) : " ";
         }
 
         void ShowStatus()
         {
-            status.Foreground = Muted;
+            bool manual = !cpu.IsAuto || !gpu.IsAuto;
+            status.Foreground = Theme.Muted;
             if (last != null && last.Error != null)
             {
-                status.Foreground = Hot;
+                status.Foreground = Theme.Hot;
                 status.Text = "Cannot reach the fans: " + last.Error;
             }
-            else if (last != null && last.Overheating && Mode == FanMode.Manual)
+            else if (last != null && last.Overheating && manual)
             {
-                status.Foreground = Warm;
-                status.Text = last.CpuTemp == null
+                status.Foreground = Theme.Warm;
+                status.Text = last.CpuTemp == null || (last.GpuTemp == null && !last.GpuAsleep)
                     ? "Temperature unavailable: fans at full speed for safety."
-                    : "Too hot: fans at full speed until it cools down, then back to your setting.";
+                    : "Too hot: fans at full speed until it cools down.";
             }
-            else if (last == null || last.Limits == null) status.Text = "Connecting to the BIOS…";
-            else if (Mode == FanMode.Auto) status.Text = "The laptop is managing the fans.";
-            else if (Mode == FanMode.Max) status.Text = "Fans at full speed. Closing the window switches back to Auto.";
-            else status.Text = "Fixed speed. Closing the window switches back to Auto.";
-        }
-
-        static void ShowTemp(TextBlock text, int? value, int warm, int hot)
-        {
-            text.Text = value == null ? "–" : value + "°";
-            text.Foreground = value >= hot ? Hot : value >= warm ? Warm : Normal;
-        }
-
-        static string FanText(int? level)
-        {
-            return level == null ? "Fan: –" : level == 0 ? "Fan off" : "Fan: " + Rpm(level.Value);
-        }
-
-        static string Rpm(int level) { return level * 100 + " rpm"; }
-
-        T Find<T>(string name) where T : class { return (T)Window.FindName(name); }
-
-        static Brush Frozen(string color)
-        {
-            var brush = (Brush)new BrushConverter().ConvertFromString(color);
-            brush.Freeze();
-            return brush;
+            else if (!ready) status.Text = "Connecting to the BIOS…";
+            else if (cpu.Target == 0 || gpu.Target == 0) status.Text = "A stopped fan restarts by itself if it gets too hot.";
+            else if (manual) status.Text = "Closing the window puts both fans back in Auto.";
+            else status.Text = "Move a slider to set a fan yourself.";
         }
 
         [DllImport("dwmapi.dll")]
