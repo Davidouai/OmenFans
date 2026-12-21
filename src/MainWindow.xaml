@@ -1,0 +1,135 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ventilos" Width="480" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" Background="#15171B" Foreground="#ECEEF2"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="Border" x:Key="Card">
+      <Setter Property="Background" Value="#1E2127"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="18,14,18,16"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Muted">
+      <Setter Property="Foreground" Value="#A3A9B5"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Temp">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+      <Setter Property="FontSize" Value="46"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+    </Style>
+
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#C3C8D2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Back" CornerRadius="7" Padding="0,9" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#2A2E36"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Back" Property="Background" Value="#ECEEF2"/>
+                <Setter Property="Foreground" Value="#15171B"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="#6FB7FF"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="RepeatButton" x:Key="Track">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Border Background="Transparent" Height="24">
+              <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="IsSnapToTickEnabled" Value="True"/>
+      <Setter Property="TickFrequency" Value="1"/>
+      <Setter Property="SmallChange" Value="1"/>
+      <Setter Property="LargeChange" Value="5"/>
+      <Setter Property="IsMoveToPointEnabled" Value="True"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Slider">
+            <Track x:Name="PART_Track" Height="24">
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource Track}" Background="#6FB7FF"/>
+              </Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource Track}" Background="#3A3F4A"/>
+              </Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb x:Name="Knob" Width="18" Height="18">
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Ellipse Fill="#ECEEF2" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="3"/>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Knob" Property="BorderBrush" Value="#6FB7FF"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <StackPanel Margin="16">
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/>
+      </Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Processeur" Style="{StaticResource Muted}"/>
+          <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Temp}"/>
+          <TextBlock x:Name="CpuFan" Text="Ventilo : –" Style="{StaticResource Muted}"/>
+          <Slider x:Name="CpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Vitesse du ventilo processeur"/>
+          <TextBlock x:Name="CpuTarget" Text=" " Style="{StaticResource Muted}"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="2" Style="{StaticResource Card}">
+        <StackPanel>
+          <TextBlock Text="Carte graphique" Style="{StaticResource Muted}"/>
+          <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Temp}"/>
+          <TextBlock x:Name="GpuFan" Text="Ventilo : –" Style="{StaticResource Muted}"/>
+          <Slider x:Name="GpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Vitesse du ventilo carte graphique"/>
+          <TextBlock x:Name="GpuTarget" Text=" " Style="{StaticResource Muted}"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Background="#1E2127" CornerRadius="10" Padding="4" Margin="0,12,0,0">
+      <UniformGrid Rows="1" x:Name="Modes" IsEnabled="False">
+        <RadioButton x:Name="Auto" Content="Auto" IsChecked="True"/>
+        <RadioButton x:Name="Manual" Content="Manuel"/>
+        <RadioButton x:Name="Max" Content="Max"/>
+      </UniformGrid>
+    </Border>
+
+    <TextBlock x:Name="Status" Text="Connexion au BIOS…" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0" MinHeight="36"/>
+  </StackPanel>
+</Window>
