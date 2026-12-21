@@ -47,7 +47,7 @@ namespace OmenFans
             using (var searcher = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT * FROM hpqBIntM")))
                 methods = searcher.Get().Cast<ManagementObject>().FirstOrDefault();
             if (methods == null)
-                throw new BiosException("Interface BIOS HP introuvable.");
+                throw new BiosException("HP BIOS interface not found.");
             // Byte 3 is the thermal policy version: 0 = older models, 1 = current ones.
             defaultMode = Call(GetSystemData, new byte[4], 128)[3] == 0 ? (byte)0x00 : (byte)0x30;
         }
@@ -105,7 +105,7 @@ namespace OmenFans
                 {
                     uint code = Convert.ToUInt32(output["rwReturnCode"]);
                     if (code != 0)
-                        throw new BiosException(string.Format("Le BIOS a refusé la commande 0x{0:X2} (code {1}).", type, code));
+                        throw new BiosException(string.Format("The BIOS rejected command 0x{0:X2} (code {1}).", type, code));
                     return outSize == 0 ? new byte[0] : (byte[])output["Data"];
                 }
             }

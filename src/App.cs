@@ -12,7 +12,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("OmenFans")]
 [assembly: AssemblyProduct("OmenFans")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace OmenFans
 {
@@ -124,7 +124,7 @@ namespace OmenFans
             }
             ShowTemp(cpuTemp, s.CpuTemp, 85, 95);
             ShowTemp(gpuTemp, s.GpuTemp, 78, 87);
-            if (s.GpuAsleep) gpuTemp.Text = "Veille";
+            if (s.GpuAsleep) gpuTemp.Text = "Asleep";
             cpuFan.Text = FanText(s.CpuLevel);
             gpuFan.Text = FanText(s.GpuLevel);
             // Visible in the taskbar when the window is minimized.
@@ -135,8 +135,8 @@ namespace OmenFans
         void ShowTargets()
         {
             bool on = Mode == FanMode.Manual;
-            cpuTarget.Text = on ? "Réglé sur " + Rpm((int)cpuSlider.Value) : " ";
-            gpuTarget.Text = on ? "Réglé sur " + Rpm((int)gpuSlider.Value) : " ";
+            cpuTarget.Text = on ? "Set to " + Rpm((int)cpuSlider.Value) : " ";
+            gpuTarget.Text = on ? "Set to " + Rpm((int)gpuSlider.Value) : " ";
         }
 
         void ShowStatus()
@@ -145,19 +145,19 @@ namespace OmenFans
             if (last != null && last.Error != null)
             {
                 status.Foreground = Hot;
-                status.Text = "Ventilos inaccessibles : " + last.Error;
+                status.Text = "Cannot reach the fans: " + last.Error;
             }
             else if (last != null && last.Overheating && Mode == FanMode.Manual)
             {
                 status.Foreground = Warm;
                 status.Text = last.CpuTemp == null
-                    ? "Température illisible : ventilos à fond par sécurité."
-                    : "Trop chaud : ventilos à fond le temps que ça redescende, puis retour à ton réglage.";
+                    ? "Temperature unavailable: fans at full speed for safety."
+                    : "Too hot: fans at full speed until it cools down, then back to your setting.";
             }
-            else if (last == null || last.Limits == null) status.Text = "Connexion au BIOS…";
-            else if (Mode == FanMode.Auto) status.Text = "Le PC gère les ventilos tout seul.";
-            else if (Mode == FanMode.Max) status.Text = "Ventilos à fond. Fermer la fenêtre remet le mode Auto.";
-            else status.Text = "Vitesse fixe. Fermer la fenêtre remet le mode Auto.";
+            else if (last == null || last.Limits == null) status.Text = "Connecting to the BIOS…";
+            else if (Mode == FanMode.Auto) status.Text = "The laptop is managing the fans.";
+            else if (Mode == FanMode.Max) status.Text = "Fans at full speed. Closing the window switches back to Auto.";
+            else status.Text = "Fixed speed. Closing the window switches back to Auto.";
         }
 
         static void ShowTemp(TextBlock text, int? value, int warm, int hot)
@@ -168,10 +168,10 @@ namespace OmenFans
 
         static string FanText(int? level)
         {
-            return level == null ? "Ventilo : –" : level == 0 ? "Ventilo à l'arrêt" : "Ventilo : " + Rpm(level.Value);
+            return level == null ? "Fan: –" : level == 0 ? "Fan off" : "Fan: " + Rpm(level.Value);
         }
 
-        static string Rpm(int level) { return level * 100 + " tr/min"; }
+        static string Rpm(int level) { return level * 100 + " rpm"; }
 
         T Find<T>(string name) where T : class { return (T)Window.FindName(name); }
 

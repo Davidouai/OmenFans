@@ -1,38 +1,38 @@
 # OmenFans
 
-Petit outil Windows pour PC portables HP OMEN : il affiche la température du processeur et de la carte graphique, et règle leurs ventilos. Rien d'autre.
+A small Windows tool for HP OMEN laptops: it shows the processor and graphics card temperatures, and controls their fans. Nothing else.
 
-<img src="docs/screenshot.png" width="474" alt="Fenêtre d'OmenFans en mode manuel">
+<img src="docs/screenshot.png" width="474" alt="OmenFans window in manual mode">
 
-## Utilisation
+## Usage
 
-Télécharge `OmenFans.exe` depuis la page [Releases](../../releases/latest) et lance-le. Il n'y a rien à installer. Windows demande les droits administrateur, car le BIOS HP les exige. L'exe n'est pas signé : SmartScreen peut afficher un avertissement.
+Download `OmenFans.exe` from the [Releases](../../releases/latest) page and run it. There is nothing to install. Windows asks for administrator rights because the HP BIOS requires them. The exe is not signed, so SmartScreen may show a warning.
 
-- **Auto** : le PC gère les ventilos tout seul.
-- **Manuel** : un curseur par ventilo.
-- **Max** : ventilos à fond.
+- **Auto**: the laptop manages the fans by itself.
+- **Manual**: one slider per fan.
+- **Max**: fans at full speed.
 
-Fermer la fenêtre remet le mode Auto. Laisse-la ouverte ou réduite pour garder un réglage.
+Closing the window switches back to Auto. Keep it open or minimized to hold a setting.
 
-## Sécurités
+## Safety
 
-- En manuel, les ventilos passent à fond si le processeur atteint 95 °C ou la carte graphique 87 °C, ou si la température du processeur devient illisible. Le réglage revient une fois le PC refroidi.
-- Si l'outil plante, le BIOS reprend la main tout seul (au bout de 2 minutes sur le modèle testé).
+- In manual mode, the fans go to full speed if the processor reaches 95 °C or the graphics card 87 °C, or if the processor temperature can no longer be read. Your setting comes back once the laptop has cooled down.
+- If the tool crashes, the BIOS takes over again by itself (after 2 minutes on the tested model).
 
-## Compatibilité
+## Compatibility
 
-Testé uniquement sur un **OMEN 15-en1xxx** (carte 88D1, Ryzen 5 5600H, RTX 3060). D'autres OMEN peuvent fonctionner, sans garantie. Il faut un processeur AMD avec graphismes intégrés et une carte NVIDIA pour lire les températures.
+Only tested on an **OMEN 15-en1xxx** (board 88D1, Ryzen 5 5600H, RTX 3060). Other OMEN laptops may work, with no guarantee. Reading the temperatures requires an AMD processor with integrated graphics and an NVIDIA graphics card.
 
-À utiliser à tes risques. Ne le lance pas en même temps qu'OmenMon ou OMEN Gaming Hub.
+Use at your own risk. Do not run it at the same time as OmenMon or OMEN Gaming Hub.
 
-## Fonctionnement
+## How it works
 
-Aucun pilote noyau : les ventilos passent par l'interface WMI du BIOS HP, les températures par les pilotes AMD (ADL) et NVIDIA (NVML) déjà installés.
+No kernel driver: the fans are controlled through the HP BIOS WMI interface, and the temperatures come from the AMD (ADL) and NVIDIA (NVML) drivers already installed.
 
-## Compiler
+## Building
 
-`build.cmd` produit `OmenFans.exe` avec le compilateur C# fourni avec Windows. `test.cmd` lance les tests de logique, sans toucher aux ventilos.
+`build.cmd` produces `OmenFans.exe` with the C# compiler that ships with Windows. `test.cmd` runs the logic tests without touching the fans.
 
-## Crédits
+## Credits
 
-Les commandes du BIOS HP ont été identifiées grâce au projet [OmenMon](https://github.com/OmenMon/OmenMon). Projet indépendant, sans lien avec HP.
+The HP BIOS commands were identified thanks to the [OmenMon](https://github.com/OmenMon/OmenMon) project. This is an independent project, not affiliated with HP.

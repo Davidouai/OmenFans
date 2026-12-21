@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Ventilos" Width="480" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="OmenFans" Width="480" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#15171B" Foreground="#ECEEF2"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
         UseLayoutRounding="True">
@@ -104,19 +104,19 @@
       </Grid.ColumnDefinitions>
       <Border Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Text="Processeur" Style="{StaticResource Muted}"/>
+          <TextBlock Text="Processor" Style="{StaticResource Muted}"/>
           <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="CpuFan" Text="Ventilo : –" Style="{StaticResource Muted}"/>
-          <Slider x:Name="CpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Vitesse du ventilo processeur"/>
+          <TextBlock x:Name="CpuFan" Text="Fan: –" Style="{StaticResource Muted}"/>
+          <Slider x:Name="CpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
           <TextBlock x:Name="CpuTarget" Text=" " Style="{StaticResource Muted}"/>
         </StackPanel>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}">
         <StackPanel>
-          <TextBlock Text="Carte graphique" Style="{StaticResource Muted}"/>
+          <TextBlock Text="Graphics card" Style="{StaticResource Muted}"/>
           <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="GpuFan" Text="Ventilo : –" Style="{StaticResource Muted}"/>
-          <Slider x:Name="GpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Vitesse du ventilo carte graphique"/>
+          <TextBlock x:Name="GpuFan" Text="Fan: –" Style="{StaticResource Muted}"/>
+          <Slider x:Name="GpuSlider" Margin="0,12,0,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
           <TextBlock x:Name="GpuTarget" Text=" " Style="{StaticResource Muted}"/>
         </StackPanel>
       </Border>
@@ -125,11 +125,11 @@
     <Border Background="#1E2127" CornerRadius="10" Padding="4" Margin="0,12,0,0">
       <UniformGrid Rows="1" x:Name="Modes" IsEnabled="False">
         <RadioButton x:Name="Auto" Content="Auto" IsChecked="True"/>
-        <RadioButton x:Name="Manual" Content="Manuel"/>
+        <RadioButton x:Name="Manual" Content="Manual"/>
         <RadioButton x:Name="Max" Content="Max"/>
       </UniformGrid>
     </Border>
 
-    <TextBlock x:Name="Status" Text="Connexion au BIOS…" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0" MinHeight="36"/>
+    <TextBlock x:Name="Status" Text="Connecting to the BIOS…" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,12,4,0" MinHeight="36"/>
   </StackPanel>
 </Window>

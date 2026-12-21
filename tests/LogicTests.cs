@@ -10,9 +10,9 @@ static class LogicTests
     {
         public readonly List<string> Calls = new List<string>();
         public volatile bool Fail;
-        void Add(string c) { if (Fail) throw new BiosException("panne"); lock (Calls) Calls.Add(c); }
+        void Add(string c) { if (Fail) throw new BiosException("failure"); lock (Calls) Calls.Add(c); }
         public FanLimits GetLimits() { return new FanLimits { CpuMin = 20, CpuMax = 59, GpuMin = 27, GpuMax = 57 }; }
-        public byte[] GetLevels() { if (Fail) throw new BiosException("panne"); return new byte[] { 24, 0 }; }
+        public byte[] GetLevels() { if (Fail) throw new BiosException("failure"); return new byte[] { 24, 0 }; }
         public void SetLevels(byte c, byte g) { Add("set " + c + "/" + g); }
         public void SetMax(bool on) { Add("max " + on); }
         public void SetAuto() { Add("auto"); }
@@ -30,7 +30,7 @@ static class LogicTests
     }
 
     static int failures;
-    static void Check(string name, bool ok) { Console.WriteLine((ok ? "ok    " : "ECHEC ") + name); if (!ok) failures++; }
+    static void Check(string name, bool ok) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + name); if (!ok) failures++; }
     static bool Until(Func<bool> test) { for (int i = 0; i < 200; i++) { if (test()) return true; Thread.Sleep(10); } return false; }
 
     static void With(Action<FanController, FakeBios, FakeSensors, Func<Snapshot>> body, int refreshMs = 60000)
@@ -70,7 +70,7 @@ static class LogicTests
         With((c, b, s, last) =>
         {
             c.Request(FanMode.Manual, 30, 30); Until(() => b.Last == "set 30/30");
-            b.Fail = true; Check("BIOS error is reported", Until(() => last().Error == "panne"));
+            b.Fail = true; Check("BIOS error is reported", Until(() => last().Error == "failure"));
             int n = b.Count("set 30/30");
             b.Fail = false; Check("setting is resent after an error", Until(() => b.Count("set 30/30") > n && last().Error == null));
         });
