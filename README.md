@@ -2,7 +2,7 @@
 
 A small Windows tool for HP OMEN laptops: it shows the processor and graphics card temperatures, and controls their fans. Nothing else.
 
-<img src="docs/screenshot.png" width="474" alt="OmenFans window: processor fan in Auto, graphics card fan set by hand">
+<img src="docs/screenshot.png" width="534" alt="OmenFans window: processor fan in Auto, graphics card fan set by hand">
 
 ## Usage
 
@@ -11,6 +11,7 @@ Download `OmenFans.exe` from the [Releases](../../releases/latest) page and run 
 Each fan has its own slider and its own **Auto** switch, so one can stay automatic while you set the other.
 
 - Move a slider to set that fan yourself, from 800 rpm up to full speed. All the way to the left stops the fan.
+- The **−** and **+** buttons change the speed by 100 rpm. Hold them to go faster.
 - Turn **Auto** back on to hand that fan back to the laptop.
 
 Closing the window puts both fans back in Auto. Keep it open or minimized to hold a setting.

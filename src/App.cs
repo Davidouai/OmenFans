@@ -13,7 +13,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("OmenFans")]
 [assembly: AssemblyProduct("OmenFans")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace OmenFans
 {
@@ -47,11 +47,12 @@ namespace OmenFans
         readonly TextBlock temp, fan;
         readonly Slider slider;
         readonly ToggleButton auto;
+        readonly RepeatButton slower, faster;
         readonly int warm, hot;
         int? level;
         bool syncing, overridden;
 
-        /// <summary>Raised when the user moves the slider or flips the Auto switch.</summary>
+        /// <summary>Raised when the user changes the speed or flips the Auto switch.</summary>
         public event Action Changed;
 
         public FanCard(Window window, string name, int warm, int hot)
@@ -62,6 +63,8 @@ namespace OmenFans
             fan = (TextBlock)window.FindName(name + "Fan");
             slider = (Slider)window.FindName(name + "Slider");
             auto = (ToggleButton)window.FindName(name + "Auto");
+            slower = (RepeatButton)window.FindName(name + "Slower");
+            faster = (RepeatButton)window.FindName(name + "Faster");
             ShowOwner();
             slider.ValueChanged += (s, e) =>
             {
@@ -69,6 +72,8 @@ namespace OmenFans
                 if (IsAuto) auto.IsChecked = false;   // moving the slider takes over from Auto
                 else Notify();
             };
+            slower.Click += (s, e) => slider.Value -= 1;   // one notch = 100 rpm
+            faster.Click += (s, e) => slider.Value += 1;
             auto.Checked += (s, e) => Notify();
             auto.Unchecked += (s, e) => Notify();
         }
@@ -89,7 +94,7 @@ namespace OmenFans
             slider.Maximum = max;
             slider.Minimum = FanLimits.Slowest - 1;   // the leftmost notch stops the fan
             syncing = false;
-            slider.IsEnabled = auto.IsEnabled = true;
+            slider.IsEnabled = auto.IsEnabled = slower.IsEnabled = faster.IsEnabled = true;
         }
 
         /// <param name="overheating">The heat guard is running the fans at full speed, whatever the slider says.</param>

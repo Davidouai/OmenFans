@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="OmenFans" Width="480" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="OmenFans" Width="540" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#15171B" Foreground="#ECEEF2"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
         UseLayoutRounding="True">
@@ -63,6 +63,32 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style TargetType="RepeatButton" x:Key="Step">
+      <Setter Property="Width" Value="26"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="Foreground" Value="#ECEEF2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="IsEnabled" Value="False"/>
+      <Setter Property="Delay" Value="400"/>
+      <Setter Property="Interval" Value="90"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton">
+            <Border x:Name="Back" CornerRadius="13" Background="#2F343D" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-3,0,0"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="#434955"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Back" Property="Background" Value="#5A6170"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="#6FB7FF"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="Slider">
       <Setter Property="IsSnapToTickEnabled" Value="True"/>
       <Setter Property="TickFrequency" Value="1"/>
@@ -114,7 +140,11 @@
           </DockPanel>
           <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Temp}"/>
           <TextBlock x:Name="CpuFan" Text="–" Style="{StaticResource Muted}"/>
-          <Slider x:Name="CpuSlider" Margin="0,8,0,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
+          <DockPanel Margin="0,8,0,0">
+            <RepeatButton x:Name="CpuSlower" DockPanel.Dock="Left" Content="−" Style="{StaticResource Step}" AutomationProperties.Name="Processor fan slower"/>
+            <RepeatButton x:Name="CpuFaster" DockPanel.Dock="Right" Content="+" Style="{StaticResource Step}" AutomationProperties.Name="Processor fan faster"/>
+            <Slider x:Name="CpuSlider" Margin="8,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
+          </DockPanel>
         </StackPanel>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}">
@@ -125,7 +155,11 @@
           </DockPanel>
           <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Temp}"/>
           <TextBlock x:Name="GpuFan" Text="–" Style="{StaticResource Muted}"/>
-          <Slider x:Name="GpuSlider" Margin="0,8,0,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
+          <DockPanel Margin="0,8,0,0">
+            <RepeatButton x:Name="GpuSlower" DockPanel.Dock="Left" Content="−" Style="{StaticResource Step}" AutomationProperties.Name="Graphics card fan slower"/>
+            <RepeatButton x:Name="GpuFaster" DockPanel.Dock="Right" Content="+" Style="{StaticResource Step}" AutomationProperties.Name="Graphics card fan faster"/>
+            <Slider x:Name="GpuSlider" Margin="8,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
+          </DockPanel>
         </StackPanel>
       </Border>
     </Grid>
