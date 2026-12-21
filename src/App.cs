@@ -13,7 +13,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("OmenFans")]
 [assembly: AssemblyProduct("OmenFans")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 namespace OmenFans
 {
@@ -38,13 +38,16 @@ namespace OmenFans
         }
     }
 
-    /// <summary>One card: temperature, fan speed, slider and Auto switch for a single fan.</summary>
+    /// <summary>
+    /// One card for a single fan. Top: what is happening (temperature, real speed).
+    /// Bottom: what is asked (slider, setting).
+    /// </summary>
     sealed class FanCard
     {
         // Whatever is in control is in colour: the switch in Auto, the slider otherwise.
         static readonly Brush Idle = Theme.Brush("#6B7280"), Active = Theme.Brush("#6FB7FF");
 
-        readonly TextBlock temp, fan;
+        readonly TextBlock temp, fan, setting;
         readonly Slider slider;
         readonly ToggleButton auto;
         readonly RepeatButton slower, faster;
@@ -61,6 +64,7 @@ namespace OmenFans
             this.hot = hot;
             temp = (TextBlock)window.FindName(name + "Temp");
             fan = (TextBlock)window.FindName(name + "Fan");
+            setting = (TextBlock)window.FindName(name + "Setting");
             slider = (Slider)window.FindName(name + "Slider");
             auto = (ToggleButton)window.FindName(name + "Auto");
             slower = (RepeatButton)window.FindName(name + "Slower");
@@ -125,17 +129,18 @@ namespace OmenFans
         {
             slider.Foreground = IsAuto ? Idle : Active;        // filled part
             slider.Background = IsAuto ? Idle : Theme.Normal;  // knob
+            setting.Foreground = IsAuto ? Theme.Muted : Active;
         }
 
         void ShowFan()
         {
-            if (level == null) { fan.Text = "–"; return; }
-            bool moving = !overridden && Target != null && Math.Abs(Target.Value - level.Value) > 1;
-            string speed = moving ? level * 100 + " → " + (Target == 0 ? "stopped" : Target * 100 + " rpm")
-                : level == 0 ? "fan stopped"
-                : level * 100 + " rpm";
-            fan.Text = (IsAuto ? "Auto · " : "Manual · ") + speed;
+            fan.Text = level == null ? "–" : Rpm(level.Value);
+            setting.Text = level == null ? " "
+                : IsAuto ? "Setting: automatic"
+                : "Setting: " + (Target == 0 ? "stopped" : Rpm(Target.Value)) + (overridden ? " (paused)" : "");
         }
+
+        static string Rpm(int level) { return level * 100 + " rpm"; }
     }
 
     static class Theme

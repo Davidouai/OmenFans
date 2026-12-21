@@ -18,7 +18,10 @@
       <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
       <Setter Property="FontSize" Value="46"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Margin" Value="0,0,0,2"/>
+      <Setter Property="Margin" Value="0,0,0,-2"/>
+    </Style>
+    <Style TargetType="TextBlock" x:Key="Speed">
+      <Setter Property="FontSize" Value="20"/>
     </Style>
 
     <Style TargetType="ToggleButton">
@@ -139,12 +142,13 @@
             <TextBlock Text="Processor" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock x:Name="CpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="CpuFan" Text="–" Style="{StaticResource Muted}"/>
-          <DockPanel Margin="0,8,0,0">
+          <TextBlock x:Name="CpuFan" Text="–" Style="{StaticResource Speed}"/>
+          <DockPanel Margin="0,14,0,0">
             <RepeatButton x:Name="CpuSlower" DockPanel.Dock="Left" Content="−" Style="{StaticResource Step}" AutomationProperties.Name="Processor fan slower"/>
             <RepeatButton x:Name="CpuFaster" DockPanel.Dock="Right" Content="+" Style="{StaticResource Step}" AutomationProperties.Name="Processor fan faster"/>
             <Slider x:Name="CpuSlider" Margin="8,0" IsEnabled="False" AutomationProperties.Name="Processor fan speed"/>
           </DockPanel>
+          <TextBlock x:Name="CpuSetting" Text=" " Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
         </StackPanel>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource Card}">
@@ -154,12 +158,13 @@
             <TextBlock Text="Graphics card" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock x:Name="GpuTemp" Text="–" Style="{StaticResource Temp}"/>
-          <TextBlock x:Name="GpuFan" Text="–" Style="{StaticResource Muted}"/>
-          <DockPanel Margin="0,8,0,0">
+          <TextBlock x:Name="GpuFan" Text="–" Style="{StaticResource Speed}"/>
+          <DockPanel Margin="0,14,0,0">
             <RepeatButton x:Name="GpuSlower" DockPanel.Dock="Left" Content="−" Style="{StaticResource Step}" AutomationProperties.Name="Graphics card fan slower"/>
             <RepeatButton x:Name="GpuFaster" DockPanel.Dock="Right" Content="+" Style="{StaticResource Step}" AutomationProperties.Name="Graphics card fan faster"/>
             <Slider x:Name="GpuSlider" Margin="8,0" IsEnabled="False" AutomationProperties.Name="Graphics card fan speed"/>
           </DockPanel>
+          <TextBlock x:Name="GpuSetting" Text=" " Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
         </StackPanel>
       </Border>
     </Grid>

@@ -45,8 +45,9 @@ namespace OmenFans
     /// <summary>Owns the BIOS and the sensors on one background thread, so the window never freezes.</summary>
     public sealed class FanController
     {
-        // The firmware may drop a manual setting after a while, so it is sent again regularly.
-        const int DefaultRefreshMs = 30000;
+        // The BIOS drops a manual setting 120 s after it began. Sending it again does not extend that;
+        // going through automatic first does, so this is done well before the deadline.
+        const int DefaultRefreshMs = 60000;
         const int ReconnectMs = 5000;
 
         readonly Func<IFanBios> openBios;
@@ -56,7 +57,7 @@ namespace OmenFans
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly object gate = new object();
         readonly HeatGuard guard = new HeatGuard();
-        readonly Stopwatch sinceApply = new Stopwatch(), sinceConnect = new Stopwatch();
+        readonly Stopwatch sinceRenewal = new Stopwatch(), sinceConnect = new Stopwatch();
 
         volatile bool stopping;
         int? wantedCpu, wantedGpu;   // null = automatic
@@ -68,6 +69,11 @@ namespace OmenFans
         enum State { Unknown, Auto, Manual, Max }
         State applied = State.Unknown;
         int? appliedCpu, appliedGpu;
+
+        // Distance between real and requested speeds at the previous reading, to notice a BIOS takeover.
+        const int Tolerance = 3;
+        int? cpuGap, gpuGap;
+        bool resend;
 
         /// <summary>Raised on the background thread after every cycle.</summary>
         public event Action<Snapshot> Updated;
@@ -132,6 +138,7 @@ namespace OmenFans
                     s.CpuLevel = levels[0];
                     s.GpuLevel = levels[1];
                     error = null;
+                    CheckFollowed(levels[0], levels[1]);
                 }
             }
             catch (Exception e)
@@ -175,20 +182,52 @@ namespace OmenFans
             else if (guard.Update(s.CpuTemp, s.GpuTemp, s.GpuAsleep)) state = State.Max;
 
             bool changed = state != applied || (state == State.Manual && (cpu != appliedCpu || gpu != appliedGpu));
-            bool expired = state != State.Auto && sinceApply.ElapsedMilliseconds >= refreshMs;
-            if (!changed && !expired) return;
+            bool due = state != State.Auto && sinceRenewal.ElapsedMilliseconds >= refreshMs;
+            if (!changed && !due && !resend) return;
 
-            if (state == State.Max) bios.SetMax(true);
+            if (state == State.Max)
+            {
+                bios.SetMax(true);
+                sinceRenewal.Restart();
+            }
             else
             {
                 if (applied == State.Max || applied == State.Unknown) bios.SetMax(false);
-                if (state == State.Auto) bios.SetAuto();
-                else bios.SetLevels((byte)(cpu ?? HpBios.AutoLevel), (byte)(gpu ?? HpBios.AutoLevel));
+                // Moving a slider only needs the new speeds. In every other case, start from automatic:
+                // after full speed the BIOS ignores manual speeds until then, and it restarts the 120 s.
+                bool adjusting = state == State.Manual && applied == State.Manual && !due && !resend;
+                if (!adjusting)
+                {
+                    bios.SetAuto();
+                    sinceRenewal.Restart();
+                }
+                if (state == State.Manual) bios.SetLevels((byte)(cpu ?? HpBios.AutoLevel), (byte)(gpu ?? HpBios.AutoLevel));
             }
             applied = state;
             appliedCpu = cpu;
             appliedGpu = gpu;
-            sinceApply.Restart();
+            resend = false;
+            cpuGap = gpuGap = null;
+        }
+
+        /// <summary>
+        /// The BIOS can take the fans back without notice. If a fan is away from its setting and
+        /// not getting closer, the setting is sent again on the next cycle.
+        /// </summary>
+        void CheckFollowed(int cpuLevel, int gpuLevel)
+        {
+            if (applied != State.Manual && applied != State.Max) return;
+            bool max = applied == State.Max;
+            resend = Strayed(cpuLevel, max ? limits.CpuMax : appliedCpu, ref cpuGap)
+                   | Strayed(gpuLevel, max ? limits.GpuMax : appliedGpu, ref gpuGap);
+        }
+
+        static bool Strayed(int level, int? target, ref int? gap)
+        {
+            if (target == null) return false;
+            int? previous = gap;
+            gap = Math.Abs(level - target.Value);
+            return previous != null && gap > Tolerance && gap >= previous;
         }
 
         static int? Clamp(int? level, int max)

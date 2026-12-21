@@ -8,13 +8,15 @@ A small Windows tool for HP OMEN laptops: it shows the processor and graphics ca
 
 Download `OmenFans.exe` from the [Releases](../../releases/latest) page and run it. There is nothing to install. Windows asks for administrator rights because the HP BIOS requires them. The exe is not signed, so SmartScreen may show a warning.
 
+The top of each card shows the temperature and the current fan speed. The slider and the text below it show your setting.
+
 Each fan has its own slider and its own **Auto** switch, so one can stay automatic while you set the other.
 
 - Move a slider to set that fan yourself, from 800 rpm up to full speed. All the way to the left stops the fan.
 - The **−** and **+** buttons change the speed by 100 rpm. Hold them to go faster.
 - Turn **Auto** back on to hand that fan back to the laptop.
 
-Closing the window puts both fans back in Auto. Keep it open or minimized to hold a setting.
+Closing the window puts both fans back in Auto. Keep it open or minimized to hold a setting: OmenFans checks the real speeds and restores your setting if the BIOS takes over.
 
 ## Safety
 

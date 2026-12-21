@@ -12,10 +12,30 @@ static class LogicTests
         public volatile bool Fail;
         void Add(string c) { if (Fail) throw new BiosException("failure"); lock (Calls) Calls.Add(c); }
         public FanLimits GetLimits() { return new FanLimits { CpuMax = 59, GpuMax = 57 }; }
-        public byte[] GetLevels() { if (Fail) throw new BiosException("failure"); return new byte[] { 24, 0 }; }
-        public void SetLevels(byte c, byte g) { Add("set " + c + "/" + g); }
-        public void SetMax(bool on) { Add("max " + on); }
-        public void SetAuto() { Add("auto"); }
+        // Behaves like the real BIOS, as measured: fans move gradually, manual speeds are ignored after
+        // full speed until automatic is requested, and a manual setting expires if not restarted that way.
+        int cpu = 24, gpu, cpuGoal = 24, gpuGoal, age;
+        bool deaf;
+        public int ExpiresAfter = int.MaxValue;   // in readings
+        static int Step(int v, int goal) { return v + Math.Max(-4, Math.Min(4, goal - v)); }
+        public void TakeOver() { cpuGoal = 42; gpuGoal = 40; }
+        public int Highest;
+        public byte[] GetLevels()
+        {
+            if (Fail) throw new BiosException("failure");
+            if (++age == ExpiresAfter) TakeOver();
+            Highest = Math.Max(Highest, cpu);
+            cpu = Step(cpu, cpuGoal); gpu = Step(gpu, gpuGoal);
+            return new[] { (byte)cpu, (byte)gpu };
+        }
+        public void SetLevels(byte c, byte g)
+        {
+            Add("set " + c + "/" + g);
+            if (deaf) return;
+            cpuGoal = c == 255 ? 42 : c; gpuGoal = g == 255 ? 40 : g;
+        }
+        public void SetMax(bool on) { Add("max " + on); if (on) { cpuGoal = 59; gpuGoal = 57; deaf = true; } else TakeOver(); }
+        public void SetAuto() { Add("auto"); deaf = false; age = 0; TakeOver(); }
         public void Dispose() { }
         public string Last { get { lock (Calls) return Calls.Count == 0 ? "" : Calls[Calls.Count - 1]; } }
         public int Count(string c) { lock (Calls) return Calls.FindAll(x => x == c).Count; }
@@ -66,7 +86,7 @@ static class LogicTests
             s.Cpu = 96; Check("overheating forces max", Until(() => b.Last == "max True" && last().Overheating));
             s.Cpu = 88; Thread.Sleep(100); Check("stays at max until really cooler", b.Last == "max True");
             s.Cpu = 70; Check("returns to the user's setting", Until(() => b.Last == "set 25/255" && !last().Overheating));
-            Check("max is switched off before returning", b.Calls[b.Calls.Count - 2] == "max False");
+            Check("max is switched off before returning", b.Calls[b.Calls.Count - 3] == "max False" && b.Calls[b.Calls.Count - 2] == "auto");
             s.Gpu = 90; Check("GPU overheating forces max", Until(() => b.Last == "max True"));
             s.Gpu = null; Check("sleeping GPU is not a fault", Until(() => b.Last == "set 25/255"));
             s.Gpu = 45; s.GpuFault = true; Check("unreadable GPU temperature forces max", Until(() => b.Last == "max True"));
@@ -85,6 +105,26 @@ static class LogicTests
         {
             c.Request(30, null); Check("manual setting is refreshed", Until(() => b.Count("set 30/255") >= 3));
         }, 50);
+        With((c, b, s, last) =>
+        {
+            c.Request(8, 8); Until(() => last().CpuLevel == 8 && last().GpuLevel == 8);
+            Thread.Sleep(150); Check("a followed setting is sent once", b.Count("set 8/8") == 1);
+            b.TakeOver(); Check("a BIOS takeover is corrected", Until(() => b.Count("set 8/8") == 2));
+            Check("fans return to the setting", Until(() => last().CpuLevel == 8 && last().GpuLevel == 8));
+            Thread.Sleep(150); Check("no further resend once followed", b.Count("set 8/8") == 2);
+            s.Cpu = 96; Until(() => last().CpuLevel == 59); int sent = b.Count("set 8/8"); s.Cpu = 77;
+            Check("setting really returns after overheating", Until(() => last().CpuLevel == 8 && last().GpuLevel == 8));
+            Check("and at the first attempt", b.Count("set 8/8") == sent + 1);
+            c.Request(8, null); Until(() => last().GpuLevel == 40); int n = b.Calls.Count;
+            Thread.Sleep(150); Check("the automatic fan is left alone", b.Calls.Count == n);
+        });
+        With((c, b, s, last) =>
+        {
+            b.ExpiresAfter = 25; c.Request(8, 8); Until(() => last().CpuLevel == 8 && last().GpuLevel == 8);
+            b.Highest = 0;
+            for (int i = 0; i < 20; i++) { Thread.Sleep(50); c.Request(8 + i % 2, 8); }   // moving a slider must not postpone the renewal
+            Check("a long manual setting never expires", b.Highest <= 13);
+        }, 100);
         var g = new HeatGuard(); g.Update(96, 40, false); g.Update(96, 40, false); g.Update(70, 40, false); g.Update(96, 40, false);
         Check("brief spikes do not trigger the guard", !g.Active);
         Console.WriteLine(failures == 0 ? "ALL OK" : failures + " FAILURE(S)");
