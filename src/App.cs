@@ -13,7 +13,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("OmenFans")]
 [assembly: AssemblyProduct("OmenFans")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace OmenFans
 {
@@ -53,7 +53,8 @@ namespace OmenFans
         readonly RepeatButton slower, faster;
         readonly int warm, hot;
         int? level;
-        bool syncing, overridden;
+        int boost;
+        bool syncing;
 
         /// <summary>Raised when the user changes the speed or flips the Auto switch.</summary>
         public event Action Changed;
@@ -90,6 +91,9 @@ namespace OmenFans
             get { return IsAuto ? (int?)null : slider.Value < FanLimits.Slowest ? 0 : (int)slider.Value; }
         }
 
+        /// <summary>The fan is still on its way to the user's setting: the BIOS changes speed by about 300 rpm per second.</summary>
+        public bool Moving { get { return Target != null && level != null && Math.Abs(Target.Value - level.Value) > 3; } }
+
         public string TempText { get { return temp.Text; } }
 
         public void SetRange(int max)
@@ -101,10 +105,10 @@ namespace OmenFans
             slider.IsEnabled = auto.IsEnabled = slower.IsEnabled = faster.IsEnabled = true;
         }
 
-        /// <param name="overheating">The heat guard is running the fans at full speed, whatever the slider says.</param>
-        public void Show(int? temperature, bool asleep, int? currentLevel, bool overheating)
+        /// <param name="heatBoost">Levels the heat guard adds to the setting.</param>
+        public void Show(int? temperature, bool asleep, int? currentLevel, int heatBoost)
         {
-            overridden = overheating;
+            boost = heatBoost;
             level = currentLevel;
             temp.Text = asleep ? "Asleep" : temperature == null ? "–" : temperature + "°";
             temp.Foreground = temperature >= hot ? Theme.Hot : temperature >= warm ? Theme.Warm : Theme.Normal;
@@ -137,7 +141,7 @@ namespace OmenFans
             fan.Text = level == null ? "–" : Rpm(level.Value);
             setting.Text = level == null ? " "
                 : IsAuto ? "Setting: automatic"
-                : "Setting: " + (Target == 0 ? "stopped" : Rpm(Target.Value)) + (overridden ? " (paused)" : "");
+                : "Setting: " + (Target == 0 ? "stopped" : Rpm(Target.Value)) + (boost > 0 ? " (+" + boost * 100 + ")" : "");
         }
 
         static string Rpm(int level) { return level * 100 + " rpm"; }
@@ -205,8 +209,8 @@ namespace OmenFans
                 cpu.SetRange(s.Limits.CpuMax);
                 gpu.SetRange(s.Limits.GpuMax);
             }
-            cpu.Show(s.CpuTemp, false, s.CpuLevel, s.Overheating);
-            gpu.Show(s.GpuTemp, s.GpuAsleep, s.GpuLevel, s.Overheating);
+            cpu.Show(s.CpuTemp, false, s.CpuLevel, s.CpuBoost);
+            gpu.Show(s.GpuTemp, s.GpuAsleep, s.GpuLevel, s.GpuBoost);
             // Visible in the taskbar when the window is minimized.
             Window.Title = "CPU " + cpu.TempText + "  GPU " + gpu.TempText;
             ShowStatus();
@@ -221,14 +225,20 @@ namespace OmenFans
                 status.Foreground = Theme.Hot;
                 status.Text = "Cannot reach the fans: " + last.Error;
             }
-            else if (last != null && last.Overheating && manual)
+            else if (last != null && last.Critical && manual)
             {
                 status.Foreground = Theme.Warm;
                 status.Text = last.CpuTemp == null || (last.GpuTemp == null && !last.GpuAsleep)
                     ? "Temperature unavailable: fans at full speed for safety."
                     : "Too hot: fans at full speed until it cools down.";
             }
+            else if (last != null && last.CpuBoost + last.GpuBoost > 0 && manual)
+            {
+                status.Foreground = Theme.Warm;
+                status.Text = "Running hot: fans sped up just enough. Your setting comes back as it cools down.";
+            }
             else if (!ready) status.Text = "Connecting to the BIOS…";
+            else if (cpu.Moving || gpu.Moving) status.Text = "Fans are moving to your setting…";
             else if (cpu.Target == 0 || gpu.Target == 0) status.Text = "A stopped fan restarts by itself if it gets too hot.";
             else if (manual) status.Text = "Closing the window puts both fans back in Auto.";
             else status.Text = "Move a slider to set a fan yourself.";

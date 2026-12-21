@@ -20,7 +20,8 @@ Closing the window puts both fans back in Auto. Keep it open or minimized to hol
 
 ## Safety
 
-- As soon as one fan is set by hand, both go to full speed if the processor reaches 95 °C or the graphics card 87 °C, or if a temperature can no longer be read. Your setting comes back once the laptop has cooled down.
+- As soon as one fan is set by hand, OmenFans watches the heat. From 95 °C on the processor or 87 °C on the graphics card, it speeds the fans up step by step, only as much as needed, then returns to your setting as it cools down.
+- Both fans go straight to full speed only if it becomes critical (100 °C or 91 °C), or if a temperature can no longer be read.
 - If the tool crashes, the BIOS takes over again by itself (after 2 minutes on the tested model).
 
 ## Compatibility

@@ -8,45 +8,62 @@ namespace OmenFans
     public sealed class Snapshot
     {
         public int? CpuTemp, GpuTemp, CpuLevel, GpuLevel;
-        public bool GpuAsleep, Overheating;
+        public int CpuBoost, GpuBoost;   // levels added to the setting because of the heat
+        public bool GpuAsleep, Critical;
         public FanLimits Limits;
         public string Error;
     }
 
     /// <summary>
-    /// Overheating guard, used as soon as one fan is set by hand. A temperature that cannot be read counts as too hot:
-    /// a fixed fan speed must never be kept blindly.
+    /// Overheating guard, used as soon as one fan is set by hand. It adds just enough speed on top of
+    /// the user's setting: up in small steps while too hot (bigger ones the hotter it gets), steady just below,
+    /// then slowly back down, or straight back once it has clearly cooled.
+    /// Full speed is kept for critical heat, or for a temperature that cannot be read.
     /// </summary>
     public sealed class HeatGuard
     {
-        const int CpuHot = 95, CpuCool = 80, GpuHot = 87, GpuCool = 77, Confirmations = 3;
-        int hotReadings;
+        const int CpuHot = 95, CpuCritical = 100, GpuHot = 87, GpuCritical = 91;
+        const int Cooler = 5, Cooled = 12;  // degrees under "hot": slow down gradually, or drop the boost
+        const int Rise = 3, Fall = 2;       // levels per reading
+        const int ConfirmHot = 2, ConfirmCritical = 3;  // readings, to ignore brief spikes
+        int hotReadings, criticalReadings, lastExcess;
 
-        public bool Active { get; private set; }
+        /// <summary>Levels to add to the user's setting.</summary>
+        public int Boost { get; private set; }
 
-        public bool Update(int? cpu, int? gpu, bool gpuAsleep)
+        /// <summary>Everything at full speed, automatic fans included.</summary>
+        public bool Critical { get; private set; }
+
+        /// <param name="room">The largest boost that still makes a difference.</param>
+        public void Update(int? cpu, int? gpu, bool gpuAsleep, int room)
         {
-            if (Active)
-            {
-                if (cpu < CpuCool && (gpuAsleep || gpu < GpuCool)) Reset();
-            }
-            else
-            {
-                bool unreadable = cpu == null || (gpu == null && !gpuAsleep);
-                hotReadings = unreadable || cpu >= CpuHot || gpu >= GpuHot ? hotReadings + 1 : 0;
-                if (hotReadings >= Confirmations) Active = true;
-            }
-            return Active;
+            bool unreadable = cpu == null || (gpu == null && !gpuAsleep);
+            // Degrees above the "hot" threshold, for the worst of the two.
+            int excess = unreadable ? 0 : Math.Max(cpu.Value - CpuHot, gpuAsleep ? int.MinValue : gpu.Value - GpuHot);
+            bool hot = excess >= 0, cooler = excess < -Cooler;
+
+            hotReadings = hot ? hotReadings + 1 : 0;
+            criticalReadings = unreadable || cpu >= CpuCritical || gpu >= GpuCritical ? criticalReadings + 1 : 0;
+
+            if (criticalReadings >= ConfirmCritical) Critical = true;
+            else if (cooler) Critical = false;
+
+            if (Critical) Boost = room;
+            else if (excess < -Cooled) Boost = 0;
+            else if (cooler) Boost -= Fall;
+            else if (hot && hotReadings >= ConfirmHot && excess >= lastExcess) Boost += Rise + excess;   // not if already falling
+            lastExcess = excess;
+            Boost = Math.Max(0, Math.Min(room, Boost));
         }
 
-        public void Reset() { Active = false; hotReadings = 0; }
+        public void Reset() { Boost = hotReadings = criticalReadings = lastExcess = 0; Critical = false; }
     }
 
     /// <summary>Owns the BIOS and the sensors on one background thread, so the window never freezes.</summary>
     public sealed class FanController
     {
-        // The BIOS drops a manual setting 120 s after it began. Sending it again does not extend that;
-        // going through automatic first does, so this is done well before the deadline.
+        // The BIOS only follows speeds for 120 s after BeginManual. Sending the speeds again does not
+        // extend that, so the window is reopened well before it closes.
         const int DefaultRefreshMs = 60000;
         const int ReconnectMs = 5000;
 
@@ -66,8 +83,10 @@ namespace OmenFans
         FanLimits limits;
         string error;
         // What the BIOS was last told; Unknown forces the next cycle to send the setting again.
-        enum State { Unknown, Auto, Manual, Max }
-        State applied = State.Unknown;
+        enum State { Unknown, Auto, Manual }
+        // Starts as Auto: until the user sets a fan, OmenFans only reads and sends nothing at all, because
+        // the laptop's own automatic behaviour is best left alone.
+        State applied = State.Auto;
         int? appliedCpu, appliedGpu;
 
         // Distance between real and requested speeds at the previous reading, to notice a BIOS takeover.
@@ -144,9 +163,8 @@ namespace OmenFans
             catch (Exception e)
             {
                 error = e.Message;
-                applied = State.Unknown;
+                if (applied == State.Manual) applied = State.Unknown;
             }
-            s.Overheating = guard.Active;
             s.Limits = limits;
             s.Error = error;
             var handler = Updated;
@@ -172,42 +190,50 @@ namespace OmenFans
 
         void Apply(Snapshot s)
         {
-            int? cpu, gpu;
-            lock (gate) { cpu = wantedCpu; gpu = wantedGpu; }
-            cpu = Clamp(cpu, limits.CpuMax);
-            gpu = Clamp(gpu, limits.GpuMax);
+            int? cpuSetting, gpuSetting;
+            lock (gate) { cpuSetting = wantedCpu; gpuSetting = wantedGpu; }
+            cpuSetting = Clamp(cpuSetting, limits.CpuMax);
+            gpuSetting = Clamp(gpuSetting, limits.GpuMax);
 
-            State state = cpu == null && gpu == null ? State.Auto : State.Manual;
+            State state = cpuSetting == null && gpuSetting == null ? State.Auto : State.Manual;
             if (state == State.Auto) guard.Reset();
-            else if (guard.Update(s.CpuTemp, s.GpuTemp, s.GpuAsleep)) state = State.Max;
+            else guard.Update(s.CpuTemp, s.GpuTemp, s.GpuAsleep,
+                Math.Max(limits.CpuMax - (cpuSetting ?? limits.CpuMax), limits.GpuMax - (gpuSetting ?? limits.GpuMax)));
 
-            bool changed = state != applied || (state == State.Manual && (cpu != appliedCpu || gpu != appliedGpu));
-            bool due = state != State.Auto && sinceRenewal.ElapsedMilliseconds >= refreshMs;
+            int? cpu = guard.Critical ? limits.CpuMax : Clamp(cpuSetting + guard.Boost, limits.CpuMax);
+            int? gpu = guard.Critical ? limits.GpuMax : Clamp(gpuSetting + guard.Boost, limits.GpuMax);
+            s.CpuBoost = cpu - cpuSetting ?? 0;
+            s.GpuBoost = gpu - gpuSetting ?? 0;
+            s.Critical = guard.Critical;
+
+            bool changed = state != applied || cpu != appliedCpu || gpu != appliedGpu;
+            bool due = state == State.Manual && sinceRenewal.ElapsedMilliseconds >= refreshMs;
             if (!changed && !due && !resend) return;
 
-            if (state == State.Max)
+            // Within an open window, changing speeds only needs the new speeds. In every other case
+            // (first setting, window about to close, BIOS no longer following), open a new window.
+            bool adjusting = state == State.Manual && applied == State.Manual && !due && !resend;
+            applied = State.Unknown;   // stays so if a command fails halfway
+            if (!adjusting)
             {
-                bios.SetMax(true);
+                if (state == State.Manual) bios.BeginManual();
+                else bios.SetAuto();
                 sinceRenewal.Restart();
             }
-            else
-            {
-                if (applied == State.Max || applied == State.Unknown) bios.SetMax(false);
-                // Moving a slider only needs the new speeds. In every other case, start from automatic:
-                // after full speed the BIOS ignores manual speeds until then, and it restarts the 120 s.
-                bool adjusting = state == State.Manual && applied == State.Manual && !due && !resend;
-                if (!adjusting)
-                {
-                    bios.SetAuto();
-                    sinceRenewal.Restart();
-                }
-                if (state == State.Manual) bios.SetLevels((byte)(cpu ?? HpBios.AutoLevel), (byte)(gpu ?? HpBios.AutoLevel));
-            }
+            if (state == State.Manual) bios.SetLevels((byte)(cpu ?? HpBios.AutoLevel), (byte)(gpu ?? HpBios.AutoLevel));
+
+            // After a small step the fans are still expected to be close: keep watching them.
+            if (!adjusting || Far(cpu, appliedCpu)) cpuGap = null;
+            if (!adjusting || Far(gpu, appliedGpu)) gpuGap = null;
             applied = state;
             appliedCpu = cpu;
             appliedGpu = gpu;
             resend = false;
-            cpuGap = gpuGap = null;
+        }
+
+        static bool Far(int? now, int? before)
+        {
+            return now == null || before == null || Math.Abs(now.Value - before.Value) > Tolerance;
         }
 
         /// <summary>
@@ -216,10 +242,8 @@ namespace OmenFans
         /// </summary>
         void CheckFollowed(int cpuLevel, int gpuLevel)
         {
-            if (applied != State.Manual && applied != State.Max) return;
-            bool max = applied == State.Max;
-            resend = Strayed(cpuLevel, max ? limits.CpuMax : appliedCpu, ref cpuGap)
-                   | Strayed(gpuLevel, max ? limits.GpuMax : appliedGpu, ref gpuGap);
+            if (applied != State.Manual) return;
+            resend = Strayed(cpuLevel, appliedCpu, ref cpuGap) | Strayed(gpuLevel, appliedGpu, ref gpuGap);
         }
 
         static bool Strayed(int level, int? target, ref int? gap)
@@ -243,7 +267,6 @@ namespace OmenFans
             {
                 try
                 {
-                    bios.SetMax(false);
                     bios.SetAuto();
                     applied = State.Auto;
                     return;

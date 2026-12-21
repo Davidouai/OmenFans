@@ -21,7 +21,7 @@ namespace OmenFans
         FanLimits GetLimits();
         byte[] GetLevels();
         void SetLevels(byte cpu, byte gpu);
-        void SetMax(bool on);
+        void BeginManual();
         void SetAuto();
     }
 
@@ -86,16 +86,24 @@ namespace OmenFans
             Call(SetFanLevel, new byte[] { cpu, gpu, 0, 0 }, 0);
         }
 
-        public void SetMax(bool on)
+        /// <summary>
+        /// Opens a 120 s window in which the BIOS accepts fan speeds; outside it they are ignored.
+        /// Both fans are automatic until speeds are sent.
+        /// </summary>
+        public void BeginManual()
         {
-            Call(SetMaxFan, new byte[] { on ? (byte)1 : (byte)0, 0, 0, 0 }, 0);
+            SetAuto();
+            Call(SetThermalMode, new byte[] { 0xFF, defaultMode, 0, 0 }, 0);
         }
 
-        /// <summary>Hands both fans back to the firmware.</summary>
+        /// <summary>
+        /// Hands both fans back to the firmware, also ending a "max fan" mode left on by another tool.
+        /// Sends no thermal mode, so the laptop finds its own behaviour again when the window closes.
+        /// </summary>
         public void SetAuto()
         {
+            Call(SetMaxFan, new byte[4], 0);
             SetLevels(AutoLevel, AutoLevel);
-            Call(SetThermalMode, new byte[] { 0xFF, defaultMode, 0, 0 }, 0);
         }
 
         byte[] Call(uint type, byte[] data, int outSize)
